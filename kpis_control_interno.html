@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPIs Control Interno</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #f0f2f5;
+    color: #1e293b;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  header {
+    margin-bottom: 2rem;
+    border-bottom: 2px solid #C8102E;
+    padding-bottom: 1.25rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  header h1 { font-size: 1.5rem; font-weight: 600; color: #0f172a; letter-spacing: -0.4px; }
+  header p { font-size: 0.82rem; color: #64748b; margin-top: 3px; }
+  .badge { background: #fff; border: 1px solid #dde1e7; border-radius: 20px; padding: 4px 14px; font-size: 0.75rem; color: #64748b; }
+
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+
+  .stat-card {
+    background: #fff;
+    border: 1px solid #dde1e7;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+  }
+  .stat-card .lbl { font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .stat-card .val { font-size: 1.35rem; font-weight: 600; }
+  .val-green { color: #16a34a; }
+  .val-amber { color: #d97706; }
+  .val-red   { color: #dc2626; }
+  .val-blue  { color: #2563eb; }
+
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 1.75rem;
+    align-items: center;
+  }
+  .filter-row span { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+
+  .filter-btn {
+    padding: 5px 14px;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    border: 1px solid #dde1e7;
+    cursor: pointer;
+    color: #64748b;
+    background: #fff;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .filter-btn.active { background: #C8102E; color: #fff; border-color: #C8102E; }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+    gap: 1.25rem;
+  }
+
+  .chart-card {
+    background: #fff;
+    border: 1px solid #dde1e7;
+    border-radius: 14px;
+    padding: 1.4rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .chart-card:hover { border-color: #cbd5e1; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+
+  .card-header { margin-bottom: 1rem; }
+  .card-kpi-name { font-size: 0.9rem; font-weight: 600; color: #0f172a; line-height: 1.4; margin-bottom: 6px; }
+  .card-meta-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .pill {
+    font-size: 0.7rem;
+    font-weight: 500;
+    padding: 2px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .pill-cat  { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+  .pill-meta { background: #fdf0f2; color: #C8102E; border: 1px solid #f5c0c8; }
+
+  .canvas-wrap { position: relative; width: 100%; height: 220px; }
+
+  .last-val-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+  }
+  .last-val-row .lbl { color: #94a3b8; }
+  .last-val-num { font-size: 1rem; font-weight: 600; }
+
+  .trend-badge {
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 500;
+  }
+  .trend-up   { background: #dcfce7; color: #16a34a; }
+  .trend-down { background: #fee2e2; color: #dc2626; }
+  .trend-flat { background: #f1f5f9; color: #64748b; }
+
+  @media (max-width: 600px) {
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+
+  .btn-upload {
+    padding: 7px 16px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid #C8102E;
+    background: #C8102E;
+    color: #fff;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-upload:hover { background: #a00d25; border-color: #a00d25; }
+
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    background: #1e293b;
+    color: #f1f5f9;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.25s;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📊 Control Interno — Seguimiento KPIs</h1>
+    <p id="fileLabel">Nov 2025 – Feb 2026 &nbsp;·&nbsp; Seguimiento_KPIS_CI.xlsx</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span class="badge" id="kpiCount">6 indicadores</span>
+    <button class="btn-upload" onclick="document.getElementById('fileInput').click()">
+      ↑ Actualizar archivo
+    </button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+  </div>
+</header>
+
+<div class="summary-row" id="summaryRow"></div>
+
+<div class="filter-row">
+  <span>Mostrar:</span>
+  <button class="filter-btn active" onclick="filterCards('all', this)">Todos</button>
+  <button class="filter-btn" onclick="filterCards('Estratégico', this)">Estratégicos</button>
+  <button class="filter-btn" onclick="filterCards('Efectividad Operativa', this)">Efectividad Operativa</button>
+  <button class="filter-btn" onclick="filterCards('alert', this)">⚠ Bajo meta</button>
+</div>
+
+<div class="charts-grid" id="chartsGrid"></div>
+
+<script>
+const MONTHS = ['Nov 2025','Dic 2025','Ene 2026','Feb 2026','Mar 2026','Abr 2026','May 2026','Jun 2026','Jul 2026','Ago 2026','Sep 2026','Oct 2026','Nov 2026','Dic 2026'];
+
+const KPIS = [
+  { name: "KRI Índice de Exposición a Riesgos", cat: "Estratégico", meta_label: "≥90%", meta_num: 90, buena: "≥90%", media: "85–89%", baja: "<85%", invertTrend: true, values: [36,15,28,14,null,null,null,null,null,null,null,null,null,null] },
+  { name: "Cumplimiento en el cierre de Hallazgos de Autoevaluación", cat: "Estratégico", meta_label: "≥90%", meta_num: 90, buena: "≥90%", media: "85–89%", baja: "<85%", values: [83,85,85,57,null,null,null,null,null,null,null,null,null,null] },
+  { name: "Hallazgos de auditoría corregidos en tiempo", cat: "Efectividad Operativa", meta_label: "≥90%", meta_num: 90, buena: "≥90%", media: "80–89%", baja: "<80%", values: [95,85,85,84,null,null,null,null,null,null,null,null,null,null] },
+  { name: "Cumplimiento en el plan de actualización de procedimientos / políticas", cat: "Efectividad Operativa", meta_label: "≥90% anual", meta_num: 90, buena: "≥90%", media: "80–89%", baja: "<80%", values: [47,65,20,20,null,null,null,null,null,null,null,null,null,null] },
+  { name: "Hallazgos de auditoría SGC corregidos en tiempo", cat: "Efectividad Operativa", meta_label: "100%", meta_num: 100, buena: "100%", media: "—", baja: "<99%", values: [null,77,77,77,null,null,null,null,null,null,null,null,null,null] },
+  { name: "Cumplimiento en el plan de Auditoría del SGC", cat: "Efectividad Operativa", meta_label: "100%", meta_num: 100, buena: "100%", media: "—", baja: "<99%", values: [null,100,null,null,null,null,null,null,null,null,null,null,null,null] }
+];
+
+const COLORS = ['#C8102E','#a00d25','#e8304a','#8c0b1f','#f05070','#d4283e'];
+
+function getStatus(val, meta) {
+  if (val === null) return 'none';
+  if (val >= meta) return 'good';
+  if (val >= meta - 10) return 'mid';
+  return 'bad';
+}
+
+function statusColor(status) {
+  return { good: '#34d399', mid: '#fbbf24', bad: '#f87171', none: '#64748b' }[status];
+}
+
+function lastValue(values) {
+  for (let i = values.length - 1; i >= 0; i--) {
+    if (values[i] !== null) return { val: values[i], idx: i };
+  }
+  return { val: null, idx: -1 };
+}
+
+function trend(values) {
+  const real = values.filter(v => v !== null);
+  if (real.length < 2) return 'flat';
+  const diff = real[real.length-1] - real[real.length-2];
+  if (Math.abs(diff) < 0.5) return 'flat';
+  return diff > 0 ? 'up' : 'down';
+}
+
+// Summary cards
+function buildSummary() {
+  const belowMeta = KPIS.filter(k => { const lv = lastValue(k.values); return lv.val !== null && lv.val < k.meta_num; }).length;
+  const onMeta = KPIS.filter(k => { const lv = lastValue(k.values); return lv.val !== null && lv.val >= k.meta_num; }).length;
+  const noData = KPIS.filter(k => lastValue(k.values).val === null).length;
+  const avg = (() => { const vals = KPIS.map(k => lastValue(k.values).val).filter(v => v !== null); return vals.length ? Math.round(vals.reduce((a,b)=>a+b,0)/vals.length) : null; })();
+
+  document.getElementById('summaryRow').innerHTML = `
+    <div class="stat-card"><div class="lbl">En meta</div><div class="val val-green">${onMeta} <span style="font-size:.9rem;font-weight:400">KPIs</span></div></div>
+    <div class="stat-card"><div class="lbl">Bajo meta</div><div class="val val-red">${belowMeta} <span style="font-size:.9rem;font-weight:400">KPIs</span></div></div>
+    <div class="stat-card"><div class="lbl">Sin datos</div><div class="val val-blue">${noData} <span style="font-size:.9rem;font-weight:400">KPIs</span></div></div>
+    <div class="stat-card"><div class="lbl">Promedio último mes</div><div class="val val-amber">${avg !== null ? avg+'%' : '—'}</div></div>
+  `;
+}
+
+function buildCharts() {
+  const grid = document.getElementById('chartsGrid');
+  grid.innerHTML = '';
+
+  KPIS.forEach((kpi, idx) => {
+    const lv = lastValue(kpi.values);
+    const status = getStatus(lv.val, kpi.meta_num);
+    const tr = trend(kpi.values);
+    const inv = kpi.invertTrend;
+    const trLabel = { up: '▲ Subiendo', down: '▼ Bajando', flat: '→ Estable' }[tr];
+    const trClass = tr === 'flat' ? 'trend-flat' : (inv ? { up: 'trend-down', down: 'trend-up' }[tr] : { up: 'trend-up', down: 'trend-down' }[tr]);
+
+    const card = document.createElement('div');
+    card.className = 'chart-card';
+    card.dataset.cat = kpi.cat;
+    card.dataset.status = status;
+
+    card.innerHTML = `
+      <div class="card-header">
+        <div class="card-kpi-name">${kpi.name}</div>
+        <div class="card-meta-row">
+          <span class="pill pill-cat">${kpi.cat}</span>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas id="chart-${idx}"></canvas></div>
+      <div class="last-val-row">
+        <span class="lbl">Último valor registrado (${lv.idx >= 0 ? MONTHS[lv.idx] : '—'})</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="last-val-num" style="color:${statusColor(status)}">${lv.val !== null ? lv.val+'%' : '—'}</span>
+          <span class="trend-badge ${trClass}">${trLabel}</span>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+
+    // Render chart after DOM insert
+    setTimeout(() => {
+      const dataSlice = kpi.values.slice(0, MONTHS.findIndex((_, i) => kpi.values.slice(i).every(v => v === null) && i > 0) || kpi.values.length);
+      const firstNull = kpi.values.findIndex((v, i) => i > 0 && kpi.values.slice(i).every(x => x === null));
+      const cutIdx = firstNull > 0 ? firstNull : kpi.values.length;
+      const labels = MONTHS.slice(0, cutIdx);
+      const vals = kpi.values.slice(0, cutIdx);
+
+      const color = COLORS[idx % COLORS.length];
+
+      new Chart(document.getElementById(`chart-${idx}`), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Valor',
+              data: vals,
+              borderColor: color,
+              backgroundColor: color + '22',
+              pointBackgroundColor: '#C8102E',
+              pointRadius: 6,
+              pointHoverRadius: 8,
+              borderWidth: 2.5,
+              tension: 0.3,
+              fill: true
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1e293b',
+              borderColor: '#334155',
+              borderWidth: 1,
+              titleColor: '#f1f5f9',
+              bodyColor: '#94a3b8',
+              padding: 10,
+              callbacks: {
+                label: ctx => {
+                  if (ctx.dataset.label === 'Meta') return ` Meta: ${ctx.raw}%`;
+                  return ` Valor: ${ctx.raw !== null ? ctx.raw+'%' : '—'}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: '#e2e8f0' },
+              ticks: { color: '#94a3b8', font: { size: 11 }, maxRotation: 30 }
+            },
+            y: {
+              grid: { color: '#e2e8f0' },
+              min: 0, max: 100,
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 11 },
+                callback: v => v + '%',
+                stepSize: 20
+              }
+            }
+          }
+        }
+      });
+    }, 10);
+  });
+}
+
+function filterCards(type, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.chart-card').forEach(card => {
+    let show = true;
+    if (type === 'alert') show = card.dataset.status === 'bad' || card.dataset.status === 'mid';
+    else if (type !== 'all') show = card.dataset.cat === type;
+    card.style.display = show ? '' : 'none';
+  });
+}
+
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function coerceNum(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(String(v).replace(/[$,%]/g, '').replace(/,/g, ''));
+  return isNaN(n) ? null : n;
+}
+
+function loadFromWorkbook(wb, fileName) {
+  const sheetName = wb.SheetNames[0];
+  const df = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null });
+
+  // Find header row (contains "KPI")
+  let headerRow = -1;
+  for (let i = 0; i < df.length; i++) {
+    if (df[i].some(c => c && String(c).trim() === 'KPI')) { headerRow = i; break; }
+  }
+  if (headerRow < 0) { showToast('⚠ No se encontró la fila de encabezados.'); return; }
+
+  const headers = df[headerRow];
+  const monthCols = [];
+  const monthNames = [];
+
+  // Detect year rows above header for month labels
+  const yearRow = df[headerRow - 1] || [];
+  let lastYear = '';
+  for (let c = 0; c < headers.length; c++) {
+    const h = headers[c];
+    if (!h) continue;
+    const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    if (months.some(m => String(h).startsWith(m))) {
+      if (yearRow[c] && String(yearRow[c]).match(/\d{4}/)) lastYear = String(yearRow[c]).match(/\d{4}/)[0];
+      monthCols.push(c);
+      monthNames.push(lastYear ? `${h} ${lastYear}` : String(h));
+    }
+  }
+
+  const kpiCol = headers.indexOf('KPI');
+  const catCol = headers.indexOf('CATEGORÍA');
+  const metaCol = headers.indexOf('META');
+
+  const newKPIS = [];
+  for (let r = headerRow + 1; r < df.length; r++) {
+    const row = df[r];
+    const name = row[kpiCol];
+    if (!name || String(name).trim() === '') continue;
+    const cat = row[catCol] || 'General';
+    const metaRaw = row[metaCol] || '';
+    const metaMatch = String(metaRaw).match(/[\d.]+/);
+    let metaNum = metaMatch ? parseFloat(metaMatch[0]) : 90;
+    if (metaNum <= 1) metaNum = Math.round(metaNum * 100);
+
+    const values = monthCols.map(c => {
+      const v = coerceNum(row[c]);
+      return v !== null && v <= 1 ? Math.round(v * 100) : v;
+    });
+    // pad to 14 months
+    while (values.length < 14) values.push(null);
+
+    newKPIS.push({ name: String(name).trim(), cat: String(cat).trim(), meta_label: String(metaRaw).trim(), meta_num: metaNum, values });
+  }
+
+  if (newKPIS.length === 0) { showToast('⚠ No se encontraron KPIs en el archivo.'); return; }
+
+  // Update global state
+  KPIS.length = 0;
+  newKPIS.forEach(k => KPIS.push(k));
+  if (monthNames.length > 0) {
+    MONTHS.length = 0;
+    monthNames.forEach(m => MONTHS.push(m));
+    while (MONTHS.length < 14) MONTHS.push('—');
+  }
+
+  // Update UI
+  const lastMon = monthNames.filter((_, i) => newKPIS.some(k => k.values[i] !== null)).pop() || '';
+  document.getElementById('fileLabel').textContent = `${monthNames[0] || ''} – ${lastMon} · ${fileName}`;
+  document.getElementById('kpiCount').textContent = `${newKPIS.length} indicadores`;
+
+  // Destroy existing charts
+  Chart.instances && Object.values(Chart.instances).forEach(c => c.destroy());
+
+  buildSummary();
+  buildCharts();
+  showToast(`✓ ${newKPIS.length} KPIs cargados desde ${fileName}`);
+}
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+      loadFromWorkbook(wb, file.name);
+    } catch(err) { showToast('⚠ Error al leer el archivo: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value = '';
+});
+
+buildSummary();
+buildCharts();
+</script>
+
+<div class="toast" id="toast"></div>
+</body>
+</html>
